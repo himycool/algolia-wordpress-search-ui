@@ -8,14 +8,12 @@ const search = instantsearch( {
 // Map of attribute keys to human labels
 const attributeLabels = {
   blog_category: 'Category',
-  blog_by_topic: 'Topic'
+  blog_by_topic: 'Topic',
+  'taxonomies.blog-category.names': 'Category',
+  'taxonomies.blog_by_topic.names': 'Topic'
 };
 
 search.addWidgets( [
-  // Set hits per page globally
-  // eslint-disable-next-line no-undef
-  instantsearch.widgets.configure( { hitsPerPage: 9 } ),
-
   // Search box
   // eslint-disable-next-line no-undef
   instantsearch.widgets.searchBox( { container: '#algolia-searchbox', placeholder: 'Search...' } ),
@@ -24,7 +22,7 @@ search.addWidgets( [
   // eslint-disable-next-line no-undef
   instantsearch.widgets.refinementList( {
     container: '#algolia-topic-refinement',
-    attribute: 'blog_by_topic',
+    attribute: 'taxonomies.blog-by-topic.names',
     operator: 'or',
     searchable: false
   } ),
@@ -33,7 +31,7 @@ search.addWidgets( [
   // eslint-disable-next-line no-undef
   instantsearch.widgets.refinementList( {
     container: '#algolia-category-refinement',
-    attribute: 'blog_category',
+    attribute: 'taxonomies.blog-category.names',
     operator: 'or',
     searchable: false
   } ),
@@ -42,11 +40,24 @@ search.addWidgets( [
   // eslint-disable-next-line no-undef
   instantsearch.widgets.currentRefinements( {
     container: '#algolia-current-filters',
-    transformItems( items ) {
-      return items.map( item => ( {
-        ...item,
-        label: attributeLabels[item.attribute] || item.label.replace( /_/g, ' ' )
-      } ) );
+    transformItems ( items ) {
+      return items.map ( item => {
+        let label = attributeLabels[ item.attribute ];
+        if ( !label ) {
+          // Try to extract taxonomy name from dynamic keys like 'taxonomies.blog-category.names'
+          const match = item.attribute.match ( /^taxonomies\.([^.]+)\.names$/ );
+          if ( match ) {
+            // Convert 'blog-category' to 'Blog Category'
+            label = match[ 1 ].replace ( /-/g, ' ' ).replace ( /\b\w/g, c => c.toUpperCase ( ) );
+          } else {
+            label = item.label.replace ( /_/g, ' ' );
+          }
+        }
+        return {
+          ...item,
+          label
+        };
+      } );
     },
     templates: {
       item: ( { label, refinements } ) => `
